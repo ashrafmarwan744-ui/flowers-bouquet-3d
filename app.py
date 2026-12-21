@@ -1,253 +1,250 @@
-import os
-import tempfile
-import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.animation import FuncAnimation, PillowWriter
-from PIL import Image, ImageDraw, ImageFont
+import io
+import math
+import random
 import streamlit as st
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import streamlit.components.v1 as components
 
-st.set_page_config(page_title="باقة ورد بلدي 3D", layout="centered")
+st.set_page_config(page_title="باقة ورد بلدي", layout="centered")
 st.title("باقة ورد بلدي (أحمر وأبيض)")
 
 with st.sidebar:
-    st.header("إعدادات الكارت")
-    note_text = st.text_input("الجملة اللي على الكارت", "الف سلامه يا ليلو😍")
-    note_bg = st.color_picker("لون الكارت", "#fff8ee")
-    note_text_color = st.color_picker("لون خط الكارت", "#4a101d")
+    st.header("الكارت")
+    note_text = st.text_input("الجملة", "الف سلامه يا ليلو😍")
+    card_bg = st.color_picker("لون الكارت", "#fff8ee")
+    ink_color = st.color_picker("لون الخط", "#5c1122")
 
     st.divider()
-    st.header("إعدادات الباقة")
-    red_ratio = st.slider("نسبة الورد الأحمر", 0.0, 1.0, 0.55, 0.05)
-    num_roses = st.slider("عدد الوردات", 9, 25, 17, 2)
-    elev = st.slider("زاوية الارتفاع", 5, 45, 22, 1)
-    fps = st.select_slider("سلاسة الحركة (FPS)", options=[12, 18, 24], value=18)
-    frames = st.select_slider("عدد الفريمات", options=[36, 48, 60], value=48)
-    bg_color = st.color_picker("لون الخلفية", "#141114")
+    st.header("الباقة")
+    red_pct = st.slider("نسبة الورد الأحمر", 0.0, 1.0, 0.55, 0.05)
+    rose_count = st.slider("عدد الوردات", 9, 23, 15, 2)
+    wrap_color = st.color_picker("لون ورق التغليف", "#efe4d6")
+    ribbon_color = st.color_picker("لون الشريط", "#b8142d")
+    bg_color = st.color_picker("لون الخلفية", "#120f12")
+    sway_speed = st.slider("سرعة التمايل", 0.4, 2.5, 1.1, 0.1)
 
+# 1) عرض تفاعلي ناعم في المتصفح (أجمل شكل وأسرع معاينة)
+safe_note = (note_text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+html_scene = f"""
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body {{
+    margin: 0; padding: 0; background: {bg_color};
+    display: flex; justify-content: center; align-items: center;
+    height: 100%; overflow: hidden; font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  }}
+  canvas {{ width: 100%; max-width: 520px; height: auto; border-radius: 18px; }}
+</style>
+</head>
+<body>
+<canvas id="c" width="760" height="880"></canvas>
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
 
-def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = [
-        "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-        "/Library/Fonts/Arial Unicode.ttf",
-        "C:\\Windows\\Fonts\\arial.ttf",
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size=size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
+const NOTE = {safe_note!r};
+const CARD_BG = {card_bg!r};
+const INK = {ink_color!r};
+const WRAP = {wrap_color!r};
+const RIBBON = {ribbon_color!r};
+const BG = {bg_color!r};
+const RED_PCT = {red_pct};
+const COUNT = {rose_count};
+const SPEED = {sway_speed};
 
+function mulberry32(seed) {{
+  return function() {{
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }}
+}}
+const rng = mulberry32(2026);
 
-def _render_card_texture(text: str, card_color: str, text_color: str) -> np.ndarray:
-    w, h = 512, 320
-    img = Image.new("RGB", (w, h), card_color)
+const roses = [];
+for (let i = 0; i < COUNT; i++) {{
+  const t = i / Math.max(1, COUNT - 1);
+  const angle = i * 2.39996 + (rng() - 0.5) * 0.25;
+  const spread = 18 + 135 * Math.sqrt(t);
+  const x = Math.cos(angle) * spread;
+  const y = -235 + t * 145 + (rng() - 0.5) * 24;
+  const isRed = rng() < RED_PCT;
+  const r = 34 + rng() * 14;
+  const rot = rng() * Math.PI * 2;
+  roses.push({{ x, y, r, isRed, rot, z: spread }});
+}}
+roses.sort((a, b) => a.z - b.z);
+
+function drawRose(x, y, r, isRed, rot) {{
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+
+  const grad = ctx.createRadialGradient(-r*0.2, -r*0.2, r*0.1, 0, 0, r*1.15);
+  if (isRed) {{
+    grad.addColorStop(0, "#ff5c72");
+    grad.addColorStop(0.45, "#c9142c");
+    grad.addColorStop(1, "#5c0714");
+  }} else {{
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.55, "#f7ece1");
+    grad.addColorStop(1, "#d5c2b0");
+  }}
+
+  for (let layer = 2; layer >= 0; layer--) {{
+    const petals = 5 + layer * 2;
+    const rad = r * (0.42 + layer * 0.31);
+    for (let p = 0; p < petals; p++) {{
+      const a = (p / petals) * Math.PI * 2 + layer * 0.5;
+      const px = Math.cos(a) * rad * 0.45;
+      const py = Math.sin(a) * rad * 0.45;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rad * 0.58, rad * 0.42, a, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = isRed ? "rgba(55,4,12,0.35)" : "rgba(155,125,105,0.35)";
+      ctx.stroke();
+    }}
+  }}
+  ctx.restore();
+}}
+
+function draw(t) {{
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // توهج خفيف خلف الباقة
+  const glow = ctx.createRadialGradient(380, 340, 40, 380, 380, 340);
+  glow.addColorStop(0, "rgba(210, 45, 70, 0.20)");
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const sway = Math.sin(t * 0.0016 * SPEED) * 0.055;
+  ctx.save();
+  ctx.translate(380, 450);
+  ctx.rotate(sway);
+
+  // سيقان خضراء
+  ctx.strokeStyle = "#2f6d3a";
+  ctx.lineWidth = 10;
+  ctx.lineCap = "round";
+  for (let i = -3; i <= 3; i++) {{
+    ctx.beginPath();
+    ctx.moveTo(i * 18, -160);
+    ctx.quadraticCurveTo(i * 26, 60, i * 6, 290);
+    ctx.stroke();
+  }}
+
+  // ورق التغليف الخلفي
+  ctx.beginPath();
+  ctx.moveTo(-210, -140);
+  ctx.lineTo(210, -140);
+  ctx.lineTo(36, 315);
+  ctx.lineTo(-36, 315);
+  ctx.closePath();
+  ctx.fillStyle = "#cbb9a6";
+  ctx.fill();
+
+  // الورد
+  for (const rs of roses) {{
+    drawRose(rs.x, rs.y, rs.r, rs.isRed, rs.rot);
+  }}
+
+  // ورق التغليف الأمامي
+  const wrapGrad = ctx.createLinearGradient(-220, -90, 220, 310);
+  wrapGrad.addColorStop(0, WRAP);
+  wrapGrad.addColorStop(1, "#d9c8b4");
+  ctx.beginPath();
+  ctx.moveTo(-225, -75);
+  ctx.quadraticCurveTo(0, 15, 225, -75);
+  ctx.lineTo(42, 325);
+  ctx.lineTo(-42, 325);
+  ctx.closePath();
+  ctx.fillStyle = wrapGrad;
+  ctx.fill();
+
+  // شريط الستان الأحمر + فيونكة
+  ctx.strokeStyle = RIBBON;
+  ctx.lineWidth = 22;
+  ctx.beginPath();
+  ctx.moveTo(-115, 115);
+  ctx.quadraticCurveTo(0, 148, 115, 115);
+  ctx.stroke();
+
+  ctx.fillStyle = RIBBON;
+  ctx.beginPath();
+  ctx.ellipse(-28, 134, 34, 16, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(28, 134, 34, 16, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  // كارت الرسالة المتدلي
+  const cardSway = Math.sin(t * 0.0028 * SPEED + 0.8) * 0.11;
+  ctx.save();
+  ctx.translate(0, 138);
+  ctx.rotate(cardSway);
+
+  ctx.strokeStyle = "#e6d5be";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 62);
+  ctx.stroke();
+
+  ctx.translate(0, 62);
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 10;
+
+  const cw = 290, ch = 126;
+  ctx.fillStyle = CARD_BG;
+  ctx.beginPath();
+  ctx.roundRect(-cw/2, 0, cw, ch, 16);
+  ctx.fill();
+
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "#d9be9c";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = INK;
+  ctx.font = "700 32px 'Segoe UI', Tahoma, Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(NOTE, 0, ch / 2 + 2);
+  ctx.restore();
+
+  ctx.restore();
+  requestAnimationFrame(draw);
+}}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
+"""
+
+components.html(html_scene, height=620)
+
+# 2) صورة ثابتة عالية الجودة للتحميل السريع
+@st.cache_data
+def make_card_preview(text: str, bg: str, ink: str) -> bytes:
+    img = Image.new("RGB", (900, 500), bg)
     draw = ImageDraw.Draw(img)
+    draw.rectangle([24, 24, 876, 476], outline="#d4b996", width=8)
+    font = ImageFont.load_default()
+    draw.text((450, 250), text, fill=ink, anchor="mm", font=font)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
 
-    # إطار أنيق للكارت
-    draw.rectangle([10, 10, w - 10, h - 10], outline="#d4b996", width=6)
-    draw.rectangle([22, 22, w - 22, h - 22], outline="#e8d8c3", width=2)
-
-    # ثقب صغير أعلى الكارت للخيط
-    draw.ellipse([w // 2 - 10, 26, w // 2 + 10, 46], fill="#5a4636")
-
-    clean_text = (text or "").strip()
-    if clean_text:
-        font = _load_font(44)
-        display_text = clean_text
-        try:
-            import arabic_reshaper  # type: ignore
-            from bidi.algorithm import get_display  # type: ignore
-
-            display_text = get_display(arabic_reshaper.reshape(clean_text))
-        except Exception:
-            pass
-
-        bbox = draw.textbbox((0, 0), display_text, font=font)
-        tw = bbox[2] - bbox[0]
-        th = bbox[3] - bbox[1]
-        tx = (w - tw) / 2
-        ty = (h - th) / 2 + 8
-
-        draw.text((tx + 2, ty + 2), display_text, fill="#00000022", font=font)
-        draw.text((tx, ty), display_text, fill=text_color, font=font)
-
-    return np.asarray(img) / 255.0
-
-
-def _draw_note_card(ax, text: str, card_color: str, text_color: str):
-    # خيط يربط الكارت بالباقة
-    ax.plot([0.0, 0.0], [0.42, 0.74], [-0.08, -0.14], color="#d8c3a5", lw=2.2)
-
-    # إحداثيات الكارت الأمامي
-    xs = np.linspace(-0.42, 0.42, 2)
-    zs = np.linspace(-0.68, -0.14, 2)
-    X, Z = np.meshgrid(xs, zs)
-    Y = np.full_like(X, 0.74)
-
-    # ظل خفيف خلف الكارت
-    ax.plot_surface(
-        X + 0.02,
-        Y - 0.03,
-        Z - 0.02,
-        color="#000000",
-        alpha=0.28,
-        linewidth=0,
-        shade=False,
-    )
-
-    # وجه الكارت مع النص
-    tex = _render_card_texture(text, card_color, text_color)
-    ax.plot_surface(
-        X,
-        Y,
-        Z,
-        rstride=1,
-        cstride=1,
-        facecolors=tex,
-        shade=False,
-        antialiased=True,
-    )
-
-
-@st.cache_data(show_spinner="جاري تجهيز الباقة والكارت...")
-def build_bouquet_gif(
-    red_ratio: float,
-    num_roses: int,
-    elev: int,
-    fps: int,
-    frames: int,
-    bg_color: str,
-    note_text: str,
-    note_bg: str,
-    note_text_color: str,
-) -> bytes:
-    fig = plt.figure(figsize=(6.5, 7.5), facecolor=bg_color)
-    ax = fig.add_subplot(111, projection="3d")
-    ax.set_facecolor(bg_color)
-
-    rng = np.random.default_rng(101)
-
-    # 1) سيقان خضراء
-    stem_angles = np.linspace(0, 2 * np.pi, max(8, num_roses // 2), endpoint=False)
-    for ang in stem_angles:
-        t = np.linspace(-1.45, 0.35, 20)
-        sx = 0.18 * np.cos(ang) + 0.22 * np.cos(ang) * (t + 1.45) / 1.8
-        sy = 0.18 * np.sin(ang) + 0.22 * np.sin(ang) * (t + 1.45) / 1.8
-        ax.plot(sx, sy, t, color="#2f6b3a", lw=3.2, alpha=0.9)
-
-    # 2) ورق تغليف ناعم
-    h = np.linspace(-1.25, 0.15, 24)
-    theta = np.linspace(0, 2 * np.pi, 40)
-    H, T = np.meshgrid(h, theta)
-    R = 0.22 + 0.62 * (H + 1.25) / 1.4
-    ax.plot_surface(
-        R * np.cos(T),
-        R * np.sin(T),
-        H,
-        color="#efe7dc",
-        alpha=0.22,
-        linewidth=0,
-        shade=True,
-    )
-
-    # 3) أوراق شجر بلدي خضراء
-    u_leaf = np.linspace(0, 1, 12)
-    v_leaf = np.linspace(-1, 1, 12)
-    UL, VL = np.meshgrid(u_leaf, v_leaf)
-    for _ in range(12):
-        yaw = rng.uniform(0, 2 * np.pi)
-        tilt = rng.uniform(0.3, 1.0)
-        base_r = rng.uniform(0.35, 0.75)
-        bx, by, bz = base_r * np.cos(yaw), base_r * np.sin(yaw), rng.uniform(-0.35, 0.45)
-
-        lw = 0.26 * np.sin(np.pi * UL) * (1 - VL**2)
-        lx = lw * np.cos(yaw) - (VL * 0.08) * np.sin(yaw) + bx
-        ly = lw * np.sin(yaw) + (VL * 0.08) * np.cos(yaw) + by
-        lz = (UL * 0.45) * np.cos(tilt) + bz
-        ax.plot_surface(lx, ly, lz, color="#3b7a44", alpha=0.85, linewidth=0, shade=True)
-
-    # 4) ورد بلدي أحمر وأبيض
-    red_palette = ["#9e1126", "#c4162f", "#d92638", "#7d0c1d"]
-    white_palette = ["#fffaf5", "#f7efe6", "#efe3d5", "#ffffff"]
-
-    u = np.linspace(0, 1, 14)
-    v = np.linspace(-1, 1, 14)
-    U, V = np.meshgrid(u, v)
-
-    for i in range(num_roses):
-        is_red = rng.random() < red_ratio
-        palette = red_palette if is_red else white_palette
-
-        layer = i / max(1, num_roses - 1)
-        az = i * 2.39996 + rng.uniform(-0.2, 0.2)
-        rad = 0.12 + 0.55 * np.sin(layer * np.pi * 0.85)
-        cx = rad * np.cos(az)
-        cy = rad * np.sin(az)
-        cz = 0.35 + 0.75 * np.cos(layer * 1.1) + rng.uniform(-0.08, 0.12)
-
-        for layer_idx, (scale, alpha_val) in enumerate([(0.14, 0.98), (0.21, 0.94), (0.27, 0.90)]):
-            n_petals = 5 + layer_idx
-            for p in range(n_petals):
-                p_yaw = az + (2 * np.pi * p / n_petals) + layer_idx * 0.4
-                cup = scale * np.sin(np.pi * U) * (1 - 0.35 * V**2)
-                px = cup * np.cos(p_yaw) - (V * scale * 0.55) * np.sin(p_yaw) + cx
-                py = cup * np.sin(p_yaw) + (V * scale * 0.55) * np.cos(p_yaw) + cy
-                pz = (U * scale * 0.95) + cz + (layer_idx * 0.02)
-                col = palette[(p + layer_idx + i) % len(palette)]
-                ax.plot_surface(px, py, pz, color=col, alpha=alpha_val, linewidth=0, shade=True)
-
-    # 5) شريط ربط أحمر بلدي
-    t_rib = np.linspace(0, 2 * np.pi, 80)
-    ax.plot(0.46 * np.cos(t_rib), 0.46 * np.sin(t_rib), -0.45, color="#b3132b", lw=8)
-
-    # 6) كارت الرسالة
-    _draw_note_card(ax, note_text, note_bg, note_text_color)
-
-    ax.set_xlim(-1.15, 1.15)
-    ax.set_ylim(-1.15, 1.15)
-    ax.set_zlim(-1.4, 1.55)
-    ax.axis("off")
-    plt.subplots_adjust(left=0, right=1, top=1, bottom=0)
-
-    def update(frame):
-        ax.view_init(elev=elev, azim=frame * (360.0 / frames))
-        return []
-
-    ani = FuncAnimation(fig, update, frames=frames, interval=1000 / fps)
-
-    with tempfile.NamedTemporaryFile(suffix=".gif", delete=False) as tmp:
-        tmp_path = tmp.name
-
-    try:
-        writer = PillowWriter(fps=fps)
-        ani.save(tmp_path, writer=writer)
-        plt.close(fig)
-        with open(tmp_path, "rb") as f:
-            return f.read()
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
-
-
-gif_bytes = build_bouquet_gif(
-    red_ratio,
-    num_roses,
-    elev,
-    fps,
-    frames,
-    bg_color,
-    note_text,
-    note_bg,
-    note_text_color,
-)
-st.image(gif_bytes, use_container_width=True)
 st.download_button(
-    label="تحميل الباقة (GIF)",
-    data=gif_bytes,
-    file_name="baladi_bouquet_lelo.gif",
-    mime="image/gif",
+    "تحميل صورة الكارت (PNG)",
+    data=make_card_preview(note_text, card_bg, ink_color),
+    file_name="card_lelo.png",
+    mime="image/png",
 )
