@@ -1,5 +1,5 @@
-import io
 import os
+import tempfile
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation, PillowWriter
@@ -57,7 +57,6 @@ def _render_card_texture(text: str, card_color: str, text_color: str) -> np.ndar
     clean_text = (text or "").strip()
     if clean_text:
         font = _load_font(44)
-        # تجهيز النص العربي (مع دعم reshaper/bidi لو متوفرين)
         display_text = clean_text
         try:
             import arabic_reshaper  # type: ignore
@@ -220,12 +219,18 @@ def build_bouquet_gif(
 
     ani = FuncAnimation(fig, update, frames=frames, interval=1000 / fps)
 
-    buf = io.BytesIO()
-    writer = PillowWriter(fps=fps)
-    ani.save(buf, writer=writer)
-    plt.close(fig)
-    buf.seek(0)
-    return buf.getvalue()
+    with tempfile.NamedTemporaryFile(suffix=".gif", delete=False) as tmp:
+        tmp_path = tmp.name
+
+    try:
+        writer = PillowWriter(fps=fps)
+        ani.save(tmp_path, writer=writer)
+        plt.close(fig)
+        with open(tmp_path, "rb") as f:
+            return f.read()
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
 
 gif_bytes = build_bouquet_gif(
