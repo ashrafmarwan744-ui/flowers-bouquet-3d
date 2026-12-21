@@ -1,7 +1,7 @@
 import streamlit as st
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="Lilies Bouquet 3D", layout="centered")
+st.set_page_config(page_title="3D Lilies Bouquet", layout="centered")
 st.title("3D Lilies Bouquet")
 
 with st.sidebar:
@@ -12,7 +12,7 @@ with st.sidebar:
 
     st.divider()
     st.header("Bouquet Settings")
-    point_size = st.slider("Point size", 1.2, 4.5, 2.3, 0.1)
+    point_size = st.slider("Point size", 1.2, 4.2, 2.2, 0.1)
     lily_count = st.slider("Lilies count", 7, 17, 13, 2)
     ribbon_color = st.color_picker("Ribbon color", "#e83e8c")
     auto_rotate = st.checkbox("Auto rotate", value=True)
@@ -44,35 +44,47 @@ html_code = f"""
     position: relative;
     width: 100%;
     height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  canvas {{
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }}
+  canvas:active {{
+    cursor: grabbing;
   }}
   .note-card {{
     position: absolute;
     left: 50%;
-    top: 63%;
+    top: 64%;
     transform: translate(-50%, -50%) rotate(-3deg);
     background: {card_bg};
     color: {card_ink};
-    padding: 14px 22px;
+    padding: 12px 20px;
     border-radius: 6px;
     border: 2px solid #dfd2be;
     box-shadow: 0 12px 28px rgba(0,0,0,0.65);
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 700;
     text-align: center;
     line-height: 1.35;
     direction: rtl;
     pointer-events: none;
     z-index: 10;
-    max-width: 240px;
+    max-width: 230px;
     white-space: pre-line;
   }}
   .note-card::before {{
     content: "";
     position: absolute;
-    top: -28px;
+    top: -26px;
     left: 50%;
     width: 2px;
-    height: 28px;
+    height: 26px;
     background: #d8c8b4;
     transform: translateX(-50%);
   }}
@@ -80,29 +92,27 @@ html_code = f"""
 </head>
 <body>
 <div id="stage">
+  <canvas id="scene"></canvas>
   <div class="note-card">{safe_note}</div>
 </div>
 
-<script type="module">
-import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
-import {{ OrbitControls }} from "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+<script>
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
 
-const container = document.getElementById("stage");
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050507);
+const POINT_SIZE = {point_size};
+const LILIES_COUNT = {lily_count};
+const RIBBON_COLOR = {ribbon_color!r};
+const AUTO_ROTATE = {str(auto_rotate).lower()};
 
-const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
-camera.position.set(0, 0.5, 8.2);
-
-const renderer = new THREE.WebGLRenderer({{ antialias: true }});
-renderer.setSize(container.clientWidth, container.clientHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-container.appendChild(renderer.domElement);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.autoRotate = {str(auto_rotate).lower()};
-controls.autoRotateSpeed = 1.1;
+function resize() {{
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = canvas.clientWidth * dpr;
+  canvas.height = canvas.clientHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}}
+resize();
+window.addEventListener("resize", resize);
 
 function mulberry32(seed) {{
   return function() {{
@@ -114,84 +124,75 @@ function mulberry32(seed) {{
 }}
 const rng = mulberry32(77);
 
-const positions = [];
-const colors = [];
-const tmpColor = new THREE.Color();
-
-function pushPoint(x, y, z, hex, jitter = 0.02) {{
-  positions.push(
-    x + (rng() - 0.5) * jitter,
-    y + (rng() - 0.5) * jitter,
-    z + (rng() - 0.5) * jitter
-  );
-  tmpColor.set(hex);
-  colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+const pts = [];
+function addPt(x, y, z, color, jitter = 0.025) {{
+  pts.push({{
+    x: x + (rng() - 0.5) * jitter,
+    y: y + (rng() - 0.5) * jitter,
+    z: z + (rng() - 0.5) * jitter,
+    color
+  }});
 }}
 
-// 1) Stems (green point-cloud bundle)
-const stemCount = 14;
-for (let s = 0; s < stemCount; s++) {{
-  const ang = (s / stemCount) * Math.PI * 2;
-  const r0 = 0.14 + rng() * 0.16;
-  for (let i = 0; i < 180; i++) {{
-    const t = i / 180;
-    const y = -3.4 + t * 4.5;
-    const r = r0 * (1 - t * 0.25) + Math.sin(t * 6 + s) * 0.03;
-    pushPoint(Math.cos(ang) * r, y, Math.sin(ang) * r, t < 0.35 ? "#3c7a38" : "#5ca84c", 0.03);
+// 1) Stems
+for (let s = 0; s < 14; s++) {{
+  const ang = (s / 14) * Math.PI * 2;
+  const r0 = 0.14 + rng() * 0.14;
+  for (let i = 0; i < 120; i++) {{
+    const t = i / 120;
+    const y = -3.3 + t * 4.2;
+    const r = r0 * (1 - t * 0.2) + Math.sin(t * 6 + s) * 0.025;
+    addPt(Math.cos(ang) * r, y, Math.sin(ang) * r, t < 0.35 ? "#3c7a38" : "#5ca84c", 0.02);
   }}
 }}
 
-// 2) Wrapping paper cone (soft white/lavender speckled mesh)
-const wrapLayers = 2200;
-for (let i = 0; i < wrapLayers; i++) {{
-  const h = rng(); // 0 bottom -> 1 top
-  const y = -2.25 + h * 3.1;
+// 2) Wrapping cone
+for (let i = 0; i < 1800; i++) {{
+  const h = rng();
+  const y = -2.2 + h * 3.0;
   const radius = 0.42 + Math.pow(h, 0.85) * 1.65;
   const angle = (rng() - 0.5) * Math.PI * 1.35;
   const fold = Math.sin(angle * 7 + h * 5) * 0.07;
   const x = Math.sin(angle) * (radius + fold);
   const z = Math.cos(angle) * radius * 0.65;
   const palette = ["#f7f2fa", "#ebe0f2", "#ffffff", "#e5d5ea"];
-  pushPoint(x, y, z, palette[Math.floor(rng() * palette.length)], 0.03);
+  addPt(x, y, z, palette[Math.floor(rng() * palette.length)], 0.025);
 }}
 
-// 3) Ribbon band (pink/magenta)
-for (let i = 0; i < 1600; i++) {{
+// 3) Ribbon
+for (let i = 0; i < 1100; i++) {{
   const angle = rng() * Math.PI * 2;
-  const y = -1.65 + (rng() - 0.5) * 0.46;
+  const y = -1.65 + (rng() - 0.5) * 0.45;
   const r = 0.86 + Math.sin(angle * 4) * 0.04;
-  pushPoint(Math.cos(angle) * r, y, Math.sin(angle) * r * 0.78, "{ribbon_color}", 0.025);
+  addPt(Math.cos(angle) * r, y, Math.sin(angle) * r * 0.78, RIBBON_COLOR, 0.02);
 }}
-// Ribbon bow loops
-for (let side of [-1, 1]) {{
-  for (let i = 0; i < 360; i++) {{
+for (const side of [-1, 1]) {{
+  for (let i = 0; i < 240; i++) {{
     const t = rng() * Math.PI * 2;
-    const x = side * (0.45 + Math.cos(t) * 0.45);
-    const y = -1.78 + Math.sin(t) * 0.24;
-    const z = 0.72 + (rng() - 0.5) * 0.22;
-    pushPoint(x, y, z, "{ribbon_color}", 0.03);
+    const x = side * (0.45 + Math.cos(t) * 0.42);
+    const y = -1.78 + Math.sin(t) * 0.22;
+    const z = 0.72 + (rng() - 0.5) * 0.2;
+    addPt(x, y, z, RIBBON_COLOR, 0.025);
   }}
 }}
 
-// 4) Stargazer-style Lilies (white petals with pink/magenta streaks & green/yellow centers)
-const lilies = {lily_count};
-for (let l = 0; l < lilies; l++) {{
+// 4) Lilies
+for (let l = 0; l < LILIES_COUNT; l++) {{
   const phi = l * 2.39996;
-  const ring = Math.sqrt(l / lilies);
-  const cx = Math.cos(phi) * (0.35 + ring * 1.65);
-  const cy = 0.95 + (1 - ring) * 1.45 + (rng() - 0.5) * 0.45;
-  const cz = Math.sin(phi) * (0.35 + ring * 1.25);
+  const ring = Math.sqrt(l / LILIES_COUNT);
+  const cx = Math.cos(phi) * (0.35 + ring * 1.6);
+  const cy = 0.95 + (1 - ring) * 1.4 + (rng() - 0.5) * 0.42;
+  const cz = Math.sin(phi) * (0.35 + ring * 1.2);
 
-  const petals = 6;
-  for (let p = 0; p < petals; p++) {{
-    const pAngle = phi + (p / petals) * Math.PI * 2;
+  for (let p = 0; p < 6; p++) {{
+    const pAngle = phi + (p / 6) * Math.PI * 2;
     const tilt = 0.45 + rng() * 0.45;
-    for (let k = 0; k < 170; k++) {{
-      const u = rng(); // along petal
-      const v = (rng() - 0.5) * 2; // across petal
+    for (let k = 0; k < 110; k++) {{
+      const u = rng();
+      const v = (rng() - 0.5) * 2;
       const width = Math.sin(u * Math.PI) * 0.34;
-      const len = u * 0.95;
-      const curl = Math.pow(u, 2.2) * 0.35;
+      const len = u * 0.92;
+      const curl = Math.pow(u, 2.2) * 0.32;
 
       const lx = Math.cos(pAngle) * len - Math.sin(pAngle) * (v * width);
       const lz = Math.sin(pAngle) * len + Math.cos(pAngle) * (v * width);
@@ -203,66 +204,94 @@ for (let l = 0; l < lilies; l++) {{
       }} else if (u < 0.2) {{
         col = "#9be36b";
       }}
-      pushPoint(cx + lx, cy + ly, cz + lz, col, 0.02);
+      addPt(cx + lx, cy + ly, cz + lz, col, 0.018);
     }}
   }}
 
-  // Stamens (yellow/orange tips)
   for (let stIdx = 0; stIdx < 5; stIdx++) {{
     const a = (stIdx / 5) * Math.PI * 2;
-    for (let k = 0; k < 24; k++) {{
-      const t = k / 24;
-      pushPoint(
+    for (let k = 0; k < 18; k++) {{
+      const t = k / 18;
+      addPt(
         cx + Math.cos(a) * t * 0.28,
-        cy + 0.05 + t * 0.48,
+        cy + 0.05 + t * 0.46,
         cz + Math.sin(a) * t * 0.28,
         t > 0.82 ? "#ff9900" : "#f3e5ab",
-        0.015
+        0.012
       );
     }}
   }}
 }}
 
-// 5) Accent green leaves around bouquet
-for (let lf = 0; lf < 18; lf++) {{
-  const a = (lf / 18) * Math.PI * 2 + 0.2;
-  const baseR = 1.15 + rng() * 0.65;
-  for (let k = 0; k < 90; k++) {{
+// 5) Leaves
+for (let lf = 0; lf < 16; lf++) {{
+  const a = (lf / 16) * Math.PI * 2 + 0.2;
+  const baseR = 1.15 + rng() * 0.6;
+  for (let k = 0; k < 65; k++) {{
     const u = rng();
     const v = (rng() - 0.5) * 2;
-    const x = Math.cos(a) * (baseR + u * 0.65) - Math.sin(a) * v * 0.14 * Math.sin(u * Math.PI);
-    const y = 0.25 + u * 1.35 + (rng() - 0.5) * 0.25;
-    const z = Math.sin(a) * (baseR + u * 0.65) * 0.75;
-    pushPoint(x, y, z, u > 0.6 ? "#47b347" : "#2b7a38", 0.025);
+    const x = Math.cos(a) * (baseR + u * 0.62) - Math.sin(a) * v * 0.14 * Math.sin(u * Math.PI);
+    const y = 0.25 + u * 1.3 + (rng() - 0.5) * 0.22;
+    const z = Math.sin(a) * (baseR + u * 0.62) * 0.75;
+    addPt(x, y, z, u > 0.6 ? "#47b347" : "#2b7a38", 0.02);
   }}
 }}
 
-const geometry = new THREE.BufferGeometry();
-geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+let yaw = 0;
+let dragging = false;
+let lastX = 0;
 
-const material = new THREE.PointsMaterial({{
-  size: {point_size},
-  vertexColors: true,
-  transparent: true,
-  opacity: 0.95,
+canvas.addEventListener("pointerdown", (e) => {{
+  dragging = true;
+  lastX = e.clientX;
+}});
+window.addEventListener("pointerup", () => {{ dragging = false; }});
+window.addEventListener("pointermove", (e) => {{
+  if (!dragging) return;
+  yaw += (e.clientX - lastX) * 0.01;
+  lastX = e.clientX;
 }});
 
-const points = new THREE.Points(geometry, material);
-scene.add(points);
+function render() {{
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  ctx.fillStyle = "#050507";
+  ctx.fillRect(0, 0, w, h);
 
-window.addEventListener("resize", () => {{
-  camera.aspect = container.clientWidth / container.clientHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(container.clientWidth, container.clientHeight);
-}});
+  if (AUTO_ROTATE && !dragging) yaw += 0.012;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
 
-function animate() {{
-  requestAnimationFrame(animate);
-  controls.update();
-  renderer.render(scene, camera);
+  const projected = [];
+  const fov = 6.2;
+  const scale = Math.min(w, h) * 0.19;
+
+  for (let i = 0; i < pts.length; i++) {{
+    const p = pts[i];
+    const rx = p.x * cosY - p.z * sinY;
+    const rz = p.x * sinY + p.z * cosY;
+    const zCam = rz + 7.6;
+    if (zCam <= 0.4) continue;
+    const factor = fov / zCam;
+    projected.push({{
+      sx: w * 0.5 + rx * scale * factor,
+      sy: h * 0.52 - (p.y - 0.35) * scale * factor,
+      z: zCam,
+      r: Math.max(0.8, POINT_SIZE * factor * 0.85),
+      color: p.color
+    }});
+  }}
+
+  projected.sort((a, b) => b.z - a.z);
+  for (let i = 0; i < projected.length; i++) {{
+    const q = projected[i];
+    ctx.fillStyle = q.color;
+    ctx.fillRect(q.sx - q.r * 0.5, q.sy - q.r * 0.5, q.r, q.r);
+  }}
+
+  requestAnimationFrame(render);
 }}
-animate();
+render();
 </script>
 </body>
 </html>
