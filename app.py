@@ -8,26 +8,28 @@ with st.sidebar:
     st.header("Card Settings")
     note_text = st.text_input("Card text", "الف سلامه يا ليلو😍")
     card_bg = st.color_picker("Card color", "#f6efe2")
-    card_ink = st.color_picker("Text color", "#c95b7a")
+    card_ink = st.color_picker("Text color", "#c85a7a")
 
     st.divider()
     st.header("Bouquet Settings")
-    point_size = st.slider("Point size", 1.2, 4.2, 2.2, 0.1)
-    lily_count = st.slider("Lilies count", 7, 17, 13, 2)
-    ribbon_color = st.color_picker("Ribbon color", "#e83e8c")
+    point_size = st.slider("Point size", 1.4, 4.5, 2.7, 0.1)
+    lily_count = st.slider("Lilies count", 9, 21, 17, 2)
+    ribbon_color = st.color_picker("Ribbon color", "#ea4c99")
     auto_rotate = st.checkbox("Auto rotate", value=True)
 
-safe_note = (
-    (note_text or "")
-    .replace("&", "&amp;")
-    .replace("<", "&lt;")
-    .replace(">", "&gt;")
-    .replace('"', "&quot;")
-)
+raw_lines = [line.strip() for line in (note_text or "").splitlines() if line.strip()]
+if len(raw_lines) == 1 and "يا " in raw_lines[0]:
+    parts = raw_lines[0].split("يا ", 1)
+    formatted_note = f"{parts[0].strip()}<br>يا {parts[1].strip()}"
+else:
+    formatted_note = "<br>".join(
+        line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        for line in (raw_lines or ["الف سلامه<br>يا ليلو😍"])
+    )
 
 html_code = f"""
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8" />
 <style>
@@ -36,9 +38,9 @@ html_code = f"""
     padding: 0;
     width: 100%;
     height: 100%;
-    background: #050507;
+    background: #060608;
     overflow: hidden;
-    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    font-family: "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
   }}
   #stage {{
     position: relative;
@@ -60,32 +62,32 @@ html_code = f"""
   .note-card {{
     position: absolute;
     left: 50%;
-    top: 64%;
-    transform: translate(-50%, -50%) rotate(-3deg);
+    top: 56%;
+    transform: translate(-50%, -50%) rotate(-4deg);
     background: {card_bg};
     color: {card_ink};
-    padding: 12px 20px;
-    border-radius: 6px;
-    border: 2px solid #dfd2be;
-    box-shadow: 0 12px 28px rgba(0,0,0,0.65);
-    font-size: 21px;
+    padding: 13px 22px;
+    border-radius: 5px;
+    border: 1.5px solid #e2d5c3;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72);
+    font-size: 24px;
     font-weight: 700;
     text-align: center;
-    line-height: 1.35;
+    line-height: 1.28;
     direction: rtl;
     pointer-events: none;
-    z-index: 10;
-    max-width: 230px;
-    white-space: pre-line;
+    z-index: 20;
+    min-width: 185px;
+    max-width: 255px;
   }}
   .note-card::before {{
     content: "";
     position: absolute;
-    top: -26px;
+    top: -34px;
     left: 50%;
     width: 2px;
-    height: 26px;
-    background: #d8c8b4;
+    height: 34px;
+    background: rgba(235, 222, 205, 0.85);
     transform: translateX(-50%);
   }}
 </style>
@@ -93,7 +95,7 @@ html_code = f"""
 <body>
 <div id="stage">
   <canvas id="scene"></canvas>
-  <div class="note-card">{safe_note}</div>
+  <div class="note-card">{formatted_note}</div>
 </div>
 
 <script>
@@ -122,10 +124,10 @@ function mulberry32(seed) {{
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   }};
 }}
-const rng = mulberry32(77);
+const rng = mulberry32(99);
 
 const pts = [];
-function addPt(x, y, z, color, jitter = 0.025) {{
+function addPt(x, y, z, color, jitter = 0.02) {{
   pts.push({{
     x: x + (rng() - 0.5) * jitter,
     y: y + (rng() - 0.5) * jitter,
@@ -134,106 +136,106 @@ function addPt(x, y, z, color, jitter = 0.025) {{
   }});
 }}
 
-// 1) Stems
-for (let s = 0; s < 14; s++) {{
-  const ang = (s / 14) * Math.PI * 2;
-  const r0 = 0.14 + rng() * 0.14;
-  for (let i = 0; i < 120; i++) {{
-    const t = i / 120;
-    const y = -3.3 + t * 4.2;
-    const r = r0 * (1 - t * 0.2) + Math.sin(t * 6 + s) * 0.025;
-    addPt(Math.cos(ang) * r, y, Math.sin(ang) * r, t < 0.35 ? "#3c7a38" : "#5ca84c", 0.02);
+// 1) Dense stems
+for (let s = 0; s < 18; s++) {{
+  const ang = (s / 18) * Math.PI * 2;
+  const r0 = 0.12 + rng() * 0.12;
+  for (let i = 0; i < 150; i++) {{
+    const t = i / 150;
+    const y = -3.35 + t * 4.25;
+    const r = r0 * (1 - t * 0.18) + Math.sin(t * 5 + s) * 0.02;
+    addPt(Math.cos(ang) * r, y, Math.sin(ang) * r, t < 0.4 ? "#3a7d39" : "#67b854", 0.016);
   }}
 }}
 
-// 2) Wrapping cone
-for (let i = 0; i < 1800; i++) {{
+// 2) Full soft wrapping cone (front + back folds)
+for (let i = 0; i < 3800; i++) {{
   const h = rng();
-  const y = -2.2 + h * 3.0;
-  const radius = 0.42 + Math.pow(h, 0.85) * 1.65;
-  const angle = (rng() - 0.5) * Math.PI * 1.35;
-  const fold = Math.sin(angle * 7 + h * 5) * 0.07;
+  const y = -2.15 + h * 2.85;
+  const radius = 0.46 + Math.pow(h, 0.82) * 1.62;
+  const angle = (rng() - 0.5) * Math.PI * 1.65;
+  const fold = Math.sin(angle * 8 + h * 6) * 0.08;
   const x = Math.sin(angle) * (radius + fold);
-  const z = Math.cos(angle) * radius * 0.65;
-  const palette = ["#f7f2fa", "#ebe0f2", "#ffffff", "#e5d5ea"];
-  addPt(x, y, z, palette[Math.floor(rng() * palette.length)], 0.025);
+  const z = Math.cos(angle) * radius * 0.62;
+  const palette = ["#fbf7fd", "#efe5f5", "#ffffff", "#e5d7ec", "#f5eef8"];
+  addPt(x, y, z, palette[Math.floor(rng() * palette.length)], 0.02);
 }}
 
-// 3) Ribbon
-for (let i = 0; i < 1100; i++) {{
+// 3) Ribbon band + bow
+for (let i = 0; i < 1800; i++) {{
   const angle = rng() * Math.PI * 2;
-  const y = -1.65 + (rng() - 0.5) * 0.45;
-  const r = 0.86 + Math.sin(angle * 4) * 0.04;
-  addPt(Math.cos(angle) * r, y, Math.sin(angle) * r * 0.78, RIBBON_COLOR, 0.02);
+  const y = -1.68 + (rng() - 0.5) * 0.46;
+  const r = 0.88 + Math.sin(angle * 4) * 0.035;
+  addPt(Math.cos(angle) * r, y, Math.sin(angle) * r * 0.76, RIBBON_COLOR, 0.018);
 }}
 for (const side of [-1, 1]) {{
-  for (let i = 0; i < 240; i++) {{
+  for (let i = 0; i < 340; i++) {{
     const t = rng() * Math.PI * 2;
-    const x = side * (0.45 + Math.cos(t) * 0.42);
-    const y = -1.78 + Math.sin(t) * 0.22;
-    const z = 0.72 + (rng() - 0.5) * 0.2;
-    addPt(x, y, z, RIBBON_COLOR, 0.025);
+    const x = side * (0.48 + Math.cos(t) * 0.44);
+    const y = -1.8 + Math.sin(t) * 0.22;
+    const z = 0.74 + (rng() - 0.5) * 0.18;
+    addPt(x, y, z, RIBBON_COLOR, 0.02);
   }}
 }}
 
-// 4) Lilies
+// 4) Lush lilies
 for (let l = 0; l < LILIES_COUNT; l++) {{
   const phi = l * 2.39996;
   const ring = Math.sqrt(l / LILIES_COUNT);
-  const cx = Math.cos(phi) * (0.35 + ring * 1.6);
-  const cy = 0.95 + (1 - ring) * 1.4 + (rng() - 0.5) * 0.42;
-  const cz = Math.sin(phi) * (0.35 + ring * 1.2);
+  const cx = Math.cos(phi) * (0.3 + ring * 1.68);
+  const cy = 0.92 + (1 - ring) * 1.48 + (rng() - 0.5) * 0.36;
+  const cz = Math.sin(phi) * (0.3 + ring * 1.22);
 
   for (let p = 0; p < 6; p++) {{
     const pAngle = phi + (p / 6) * Math.PI * 2;
-    const tilt = 0.45 + rng() * 0.45;
-    for (let k = 0; k < 110; k++) {{
+    const tilt = 0.42 + rng() * 0.45;
+    for (let k = 0; k < 155; k++) {{
       const u = rng();
       const v = (rng() - 0.5) * 2;
-      const width = Math.sin(u * Math.PI) * 0.34;
-      const len = u * 0.92;
-      const curl = Math.pow(u, 2.2) * 0.32;
+      const width = Math.sin(u * Math.PI) * 0.36;
+      const len = u * 0.96;
+      const curl = Math.pow(u, 2.15) * 0.34;
 
       const lx = Math.cos(pAngle) * len - Math.sin(pAngle) * (v * width);
       const lz = Math.sin(pAngle) * len + Math.cos(pAngle) * (v * width);
-      const ly = Math.sin(u * Math.PI) * tilt * 0.45 - curl;
+      const ly = Math.sin(u * Math.PI) * tilt * 0.46 - curl;
 
       let col = "#ffffff";
-      if (u > 0.22 && u < 0.78 && Math.abs(v) < 0.42) {{
-        col = rng() < 0.75 ? "#ff4da6" : "#d92682";
+      if (u > 0.2 && u < 0.8 && Math.abs(v) < 0.45) {{
+        col = rng() < 0.72 ? "#ff57ad" : "#d82b86";
       }} else if (u < 0.2) {{
-        col = "#9be36b";
+        col = "#9ce36d";
       }}
-      addPt(cx + lx, cy + ly, cz + lz, col, 0.018);
+      addPt(cx + lx, cy + ly, cz + lz, col, 0.015);
     }}
   }}
 
   for (let stIdx = 0; stIdx < 5; stIdx++) {{
     const a = (stIdx / 5) * Math.PI * 2;
-    for (let k = 0; k < 18; k++) {{
-      const t = k / 18;
+    for (let k = 0; k < 22; k++) {{
+      const t = k / 22;
       addPt(
         cx + Math.cos(a) * t * 0.28,
-        cy + 0.05 + t * 0.46,
+        cy + 0.05 + t * 0.48,
         cz + Math.sin(a) * t * 0.28,
-        t > 0.82 ? "#ff9900" : "#f3e5ab",
-        0.012
+        t > 0.8 ? "#ff9f1c" : "#f6e7ad",
+        0.01
       );
     }}
   }}
 }}
 
-// 5) Leaves
-for (let lf = 0; lf < 16; lf++) {{
-  const a = (lf / 16) * Math.PI * 2 + 0.2;
-  const baseR = 1.15 + rng() * 0.6;
-  for (let k = 0; k < 65; k++) {{
+// 5) Accent leaves
+for (let lf = 0; lf < 22; lf++) {{
+  const a = (lf / 22) * Math.PI * 2 + 0.2;
+  const baseR = 1.1 + rng() * 0.65;
+  for (let k = 0; k < 90; k++) {{
     const u = rng();
     const v = (rng() - 0.5) * 2;
-    const x = Math.cos(a) * (baseR + u * 0.62) - Math.sin(a) * v * 0.14 * Math.sin(u * Math.PI);
-    const y = 0.25 + u * 1.3 + (rng() - 0.5) * 0.22;
-    const z = Math.sin(a) * (baseR + u * 0.62) * 0.75;
-    addPt(x, y, z, u > 0.6 ? "#47b347" : "#2b7a38", 0.02);
+    const x = Math.cos(a) * (baseR + u * 0.65) - Math.sin(a) * v * 0.14 * Math.sin(u * Math.PI);
+    const y = 0.25 + u * 1.35 + (rng() - 0.5) * 0.22;
+    const z = Math.sin(a) * (baseR + u * 0.65) * 0.75;
+    addPt(x, y, z, u > 0.58 ? "#4ec253" : "#2d833b", 0.018);
   }}
 }}
 
@@ -255,29 +257,29 @@ window.addEventListener("pointermove", (e) => {{
 function render() {{
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
-  ctx.fillStyle = "#050507";
+  ctx.fillStyle = "#060608";
   ctx.fillRect(0, 0, w, h);
 
-  if (AUTO_ROTATE && !dragging) yaw += 0.012;
+  if (AUTO_ROTATE && !dragging) yaw += 0.008;
   const cosY = Math.cos(yaw);
   const sinY = Math.sin(yaw);
 
   const projected = [];
   const fov = 6.2;
-  const scale = Math.min(w, h) * 0.19;
+  const scale = Math.min(w, h) * 0.195;
 
   for (let i = 0; i < pts.length; i++) {{
     const p = pts[i];
     const rx = p.x * cosY - p.z * sinY;
     const rz = p.x * sinY + p.z * cosY;
-    const zCam = rz + 7.6;
+    const zCam = rz + 7.5;
     if (zCam <= 0.4) continue;
     const factor = fov / zCam;
     projected.push({{
       sx: w * 0.5 + rx * scale * factor,
-      sy: h * 0.52 - (p.y - 0.35) * scale * factor,
+      sy: h * 0.52 - (p.y - 0.32) * scale * factor,
       z: zCam,
-      r: Math.max(0.8, POINT_SIZE * factor * 0.85),
+      r: Math.max(0.9, POINT_SIZE * factor * 0.55),
       color: p.color
     }});
   }}
@@ -285,8 +287,10 @@ function render() {{
   projected.sort((a, b) => b.z - a.z);
   for (let i = 0; i < projected.length; i++) {{
     const q = projected[i];
+    ctx.beginPath();
+    ctx.arc(q.sx, q.sy, q.r, 0, Math.PI * 2);
     ctx.fillStyle = q.color;
-    ctx.fillRect(q.sx - q.r * 0.5, q.sy - q.r * 0.5, q.r, q.r);
+    ctx.fill();
   }}
 
   requestAnimationFrame(render);
