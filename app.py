@@ -1,59 +1,108 @@
-import io
-import math
-import random
 import streamlit as st
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="باقة ورد بلدي", layout="centered")
-st.title("باقة ورد بلدي (أحمر وأبيض)")
+st.set_page_config(page_title="Lilies Bouquet 3D", layout="centered")
+st.title("3D Lilies Bouquet")
 
 with st.sidebar:
-    st.header("الكارت")
-    note_text = st.text_input("الجملة", "الف سلامه يا ليلو😍")
-    card_bg = st.color_picker("لون الكارت", "#fff8ee")
-    ink_color = st.color_picker("لون الخط", "#5c1122")
+    st.header("Card Settings")
+    note_text = st.text_input("Card text", "الف سلامه يا ليلو😍")
+    card_bg = st.color_picker("Card color", "#f6efe2")
+    card_ink = st.color_picker("Text color", "#c95b7a")
 
     st.divider()
-    st.header("الباقة")
-    red_pct = st.slider("نسبة الورد الأحمر", 0.0, 1.0, 0.55, 0.05)
-    rose_count = st.slider("عدد الوردات", 9, 23, 15, 2)
-    wrap_color = st.color_picker("لون ورق التغليف", "#efe4d6")
-    ribbon_color = st.color_picker("لون الشريط", "#b8142d")
-    bg_color = st.color_picker("لون الخلفية", "#120f12")
-    sway_speed = st.slider("سرعة التمايل", 0.4, 2.5, 1.1, 0.1)
+    st.header("Bouquet Settings")
+    point_size = st.slider("Point size", 1.2, 4.5, 2.3, 0.1)
+    lily_count = st.slider("Lilies count", 7, 17, 13, 2)
+    ribbon_color = st.color_picker("Ribbon color", "#e83e8c")
+    auto_rotate = st.checkbox("Auto rotate", value=True)
 
-# 1) عرض تفاعلي ناعم في المتصفح (أجمل شكل وأسرع معاينة)
-safe_note = (note_text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-html_scene = f"""
+safe_note = (
+    (note_text or "")
+    .replace("&", "&amp;")
+    .replace("<", "&lt;")
+    .replace(">", "&gt;")
+    .replace('"', "&quot;")
+)
+
+html_code = f"""
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <style>
   html, body {{
-    margin: 0; padding: 0; background: {bg_color};
-    display: flex; justify-content: center; align-items: center;
-    height: 100%; overflow: hidden; font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #050507;
+    overflow: hidden;
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
   }}
-  canvas {{ width: 100%; max-width: 520px; height: auto; border-radius: 18px; }}
+  #stage {{
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }}
+  .note-card {{
+    position: absolute;
+    left: 50%;
+    top: 63%;
+    transform: translate(-50%, -50%) rotate(-3deg);
+    background: {card_bg};
+    color: {card_ink};
+    padding: 14px 22px;
+    border-radius: 6px;
+    border: 2px solid #dfd2be;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.65);
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.35;
+    direction: rtl;
+    pointer-events: none;
+    z-index: 10;
+    max-width: 240px;
+    white-space: pre-line;
+  }}
+  .note-card::before {{
+    content: "";
+    position: absolute;
+    top: -28px;
+    left: 50%;
+    width: 2px;
+    height: 28px;
+    background: #d8c8b4;
+    transform: translateX(-50%);
+  }}
 </style>
 </head>
 <body>
-<canvas id="c" width="760" height="880"></canvas>
-<script>
-const canvas = document.getElementById("c");
-const ctx = canvas.getContext("2d");
+<div id="stage">
+  <div class="note-card">{safe_note}</div>
+</div>
 
-const NOTE = {safe_note!r};
-const CARD_BG = {card_bg!r};
-const INK = {ink_color!r};
-const WRAP = {wrap_color!r};
-const RIBBON = {ribbon_color!r};
-const BG = {bg_color!r};
-const RED_PCT = {red_pct};
-const COUNT = {rose_count};
-const SPEED = {sway_speed};
+<script type="module">
+import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+import {{ OrbitControls }} from "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+
+const container = document.getElementById("stage");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050507);
+
+const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+camera.position.set(0, 0.5, 8.2);
+
+const renderer = new THREE.WebGLRenderer({{ antialias: true }});
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.autoRotate = {str(auto_rotate).lower()};
+controls.autoRotateSpeed = 1.1;
 
 function mulberry32(seed) {{
   return function() {{
@@ -61,190 +110,162 @@ function mulberry32(seed) {{
     t = Math.imul(t ^ t >>> 15, t | 1);
     t ^= t + Math.imul(t ^ t >>> 7, t | 61);
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }};
+}}
+const rng = mulberry32(77);
+
+const positions = [];
+const colors = [];
+const tmpColor = new THREE.Color();
+
+function pushPoint(x, y, z, hex, jitter = 0.02) {{
+  positions.push(
+    x + (rng() - 0.5) * jitter,
+    y + (rng() - 0.5) * jitter,
+    z + (rng() - 0.5) * jitter
+  );
+  tmpColor.set(hex);
+  colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+}}
+
+// 1) Stems (green point-cloud bundle)
+const stemCount = 14;
+for (let s = 0; s < stemCount; s++) {{
+  const ang = (s / stemCount) * Math.PI * 2;
+  const r0 = 0.14 + rng() * 0.16;
+  for (let i = 0; i < 180; i++) {{
+    const t = i / 180;
+    const y = -3.4 + t * 4.5;
+    const r = r0 * (1 - t * 0.25) + Math.sin(t * 6 + s) * 0.03;
+    pushPoint(Math.cos(ang) * r, y, Math.sin(ang) * r, t < 0.35 ? "#3c7a38" : "#5ca84c", 0.03);
   }}
 }}
-const rng = mulberry32(2026);
 
-const roses = [];
-for (let i = 0; i < COUNT; i++) {{
-  const t = i / Math.max(1, COUNT - 1);
-  const angle = i * 2.39996 + (rng() - 0.5) * 0.25;
-  const spread = 18 + 135 * Math.sqrt(t);
-  const x = Math.cos(angle) * spread;
-  const y = -235 + t * 145 + (rng() - 0.5) * 24;
-  const isRed = rng() < RED_PCT;
-  const r = 34 + rng() * 14;
-  const rot = rng() * Math.PI * 2;
-  roses.push({{ x, y, r, isRed, rot, z: spread }});
+// 2) Wrapping paper cone (soft white/lavender speckled mesh)
+const wrapLayers = 2200;
+for (let i = 0; i < wrapLayers; i++) {{
+  const h = rng(); // 0 bottom -> 1 top
+  const y = -2.25 + h * 3.1;
+  const radius = 0.42 + Math.pow(h, 0.85) * 1.65;
+  const angle = (rng() - 0.5) * Math.PI * 1.35;
+  const fold = Math.sin(angle * 7 + h * 5) * 0.07;
+  const x = Math.sin(angle) * (radius + fold);
+  const z = Math.cos(angle) * radius * 0.65;
+  const palette = ["#f7f2fa", "#ebe0f2", "#ffffff", "#e5d5ea"];
+  pushPoint(x, y, z, palette[Math.floor(rng() * palette.length)], 0.03);
 }}
-roses.sort((a, b) => a.z - b.z);
 
-function drawRose(x, y, r, isRed, rot) {{
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-
-  const grad = ctx.createRadialGradient(-r*0.2, -r*0.2, r*0.1, 0, 0, r*1.15);
-  if (isRed) {{
-    grad.addColorStop(0, "#ff5c72");
-    grad.addColorStop(0.45, "#c9142c");
-    grad.addColorStop(1, "#5c0714");
-  }} else {{
-    grad.addColorStop(0, "#ffffff");
-    grad.addColorStop(0.55, "#f7ece1");
-    grad.addColorStop(1, "#d5c2b0");
+// 3) Ribbon band (pink/magenta)
+for (let i = 0; i < 1600; i++) {{
+  const angle = rng() * Math.PI * 2;
+  const y = -1.65 + (rng() - 0.5) * 0.46;
+  const r = 0.86 + Math.sin(angle * 4) * 0.04;
+  pushPoint(Math.cos(angle) * r, y, Math.sin(angle) * r * 0.78, "{ribbon_color}", 0.025);
+}}
+// Ribbon bow loops
+for (let side of [-1, 1]) {{
+  for (let i = 0; i < 360; i++) {{
+    const t = rng() * Math.PI * 2;
+    const x = side * (0.45 + Math.cos(t) * 0.45);
+    const y = -1.78 + Math.sin(t) * 0.24;
+    const z = 0.72 + (rng() - 0.5) * 0.22;
+    pushPoint(x, y, z, "{ribbon_color}", 0.03);
   }}
+}}
 
-  for (let layer = 2; layer >= 0; layer--) {{
-    const petals = 5 + layer * 2;
-    const rad = r * (0.42 + layer * 0.31);
-    for (let p = 0; p < petals; p++) {{
-      const a = (p / petals) * Math.PI * 2 + layer * 0.5;
-      const px = Math.cos(a) * rad * 0.45;
-      const py = Math.sin(a) * rad * 0.45;
-      ctx.beginPath();
-      ctx.ellipse(px, py, rad * 0.58, rad * 0.42, a, 0, Math.PI * 2);
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = isRed ? "rgba(55,4,12,0.35)" : "rgba(155,125,105,0.35)";
-      ctx.stroke();
+// 4) Stargazer-style Lilies (white petals with pink/magenta streaks & green/yellow centers)
+const lilies = {lily_count};
+for (let l = 0; l < lilies; l++) {{
+  const phi = l * 2.39996;
+  const ring = Math.sqrt(l / lilies);
+  const cx = Math.cos(phi) * (0.35 + ring * 1.65);
+  const cy = 0.95 + (1 - ring) * 1.45 + (rng() - 0.5) * 0.45;
+  const cz = Math.sin(phi) * (0.35 + ring * 1.25);
+
+  const petals = 6;
+  for (let p = 0; p < petals; p++) {{
+    const pAngle = phi + (p / petals) * Math.PI * 2;
+    const tilt = 0.45 + rng() * 0.45;
+    for (let k = 0; k < 170; k++) {{
+      const u = rng(); // along petal
+      const v = (rng() - 0.5) * 2; // across petal
+      const width = Math.sin(u * Math.PI) * 0.34;
+      const len = u * 0.95;
+      const curl = Math.pow(u, 2.2) * 0.35;
+
+      const lx = Math.cos(pAngle) * len - Math.sin(pAngle) * (v * width);
+      const lz = Math.sin(pAngle) * len + Math.cos(pAngle) * (v * width);
+      const ly = Math.sin(u * Math.PI) * tilt * 0.45 - curl;
+
+      let col = "#ffffff";
+      if (u > 0.22 && u < 0.78 && Math.abs(v) < 0.42) {{
+        col = rng() < 0.75 ? "#ff4da6" : "#d92682";
+      }} else if (u < 0.2) {{
+        col = "#9be36b";
+      }}
+      pushPoint(cx + lx, cy + ly, cz + lz, col, 0.02);
     }}
   }}
-  ctx.restore();
+
+  // Stamens (yellow/orange tips)
+  for (let stIdx = 0; stIdx < 5; stIdx++) {{
+    const a = (stIdx / 5) * Math.PI * 2;
+    for (let k = 0; k < 24; k++) {{
+      const t = k / 24;
+      pushPoint(
+        cx + Math.cos(a) * t * 0.28,
+        cy + 0.05 + t * 0.48,
+        cz + Math.sin(a) * t * 0.28,
+        t > 0.82 ? "#ff9900" : "#f3e5ab",
+        0.015
+      );
+    }}
+  }}
 }}
 
-function draw(t) {{
-  ctx.fillStyle = BG;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // توهج خفيف خلف الباقة
-  const glow = ctx.createRadialGradient(380, 340, 40, 380, 380, 340);
-  glow.addColorStop(0, "rgba(210, 45, 70, 0.20)");
-  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  const sway = Math.sin(t * 0.0016 * SPEED) * 0.055;
-  ctx.save();
-  ctx.translate(380, 450);
-  ctx.rotate(sway);
-
-  // سيقان خضراء
-  ctx.strokeStyle = "#2f6d3a";
-  ctx.lineWidth = 10;
-  ctx.lineCap = "round";
-  for (let i = -3; i <= 3; i++) {{
-    ctx.beginPath();
-    ctx.moveTo(i * 18, -160);
-    ctx.quadraticCurveTo(i * 26, 60, i * 6, 290);
-    ctx.stroke();
+// 5) Accent green leaves around bouquet
+for (let lf = 0; lf < 18; lf++) {{
+  const a = (lf / 18) * Math.PI * 2 + 0.2;
+  const baseR = 1.15 + rng() * 0.65;
+  for (let k = 0; k < 90; k++) {{
+    const u = rng();
+    const v = (rng() - 0.5) * 2;
+    const x = Math.cos(a) * (baseR + u * 0.65) - Math.sin(a) * v * 0.14 * Math.sin(u * Math.PI);
+    const y = 0.25 + u * 1.35 + (rng() - 0.5) * 0.25;
+    const z = Math.sin(a) * (baseR + u * 0.65) * 0.75;
+    pushPoint(x, y, z, u > 0.6 ? "#47b347" : "#2b7a38", 0.025);
   }}
-
-  // ورق التغليف الخلفي
-  ctx.beginPath();
-  ctx.moveTo(-210, -140);
-  ctx.lineTo(210, -140);
-  ctx.lineTo(36, 315);
-  ctx.lineTo(-36, 315);
-  ctx.closePath();
-  ctx.fillStyle = "#cbb9a6";
-  ctx.fill();
-
-  // الورد
-  for (const rs of roses) {{
-    drawRose(rs.x, rs.y, rs.r, rs.isRed, rs.rot);
-  }}
-
-  // ورق التغليف الأمامي
-  const wrapGrad = ctx.createLinearGradient(-220, -90, 220, 310);
-  wrapGrad.addColorStop(0, WRAP);
-  wrapGrad.addColorStop(1, "#d9c8b4");
-  ctx.beginPath();
-  ctx.moveTo(-225, -75);
-  ctx.quadraticCurveTo(0, 15, 225, -75);
-  ctx.lineTo(42, 325);
-  ctx.lineTo(-42, 325);
-  ctx.closePath();
-  ctx.fillStyle = wrapGrad;
-  ctx.fill();
-
-  // شريط الستان الأحمر + فيونكة
-  ctx.strokeStyle = RIBBON;
-  ctx.lineWidth = 22;
-  ctx.beginPath();
-  ctx.moveTo(-115, 115);
-  ctx.quadraticCurveTo(0, 148, 115, 115);
-  ctx.stroke();
-
-  ctx.fillStyle = RIBBON;
-  ctx.beginPath();
-  ctx.ellipse(-28, 134, 34, 16, -0.35, 0, Math.PI * 2);
-  ctx.ellipse(28, 134, 34, 16, 0.35, 0, Math.PI * 2);
-  ctx.fill();
-
-  // كارت الرسالة المتدلي
-  const cardSway = Math.sin(t * 0.0028 * SPEED + 0.8) * 0.11;
-  ctx.save();
-  ctx.translate(0, 138);
-  ctx.rotate(cardSway);
-
-  ctx.strokeStyle = "#e6d5be";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, 62);
-  ctx.stroke();
-
-  ctx.translate(0, 62);
-  ctx.shadowColor = "rgba(0,0,0,0.35)";
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 10;
-
-  const cw = 290, ch = 126;
-  ctx.fillStyle = CARD_BG;
-  ctx.beginPath();
-  ctx.roundRect(-cw/2, 0, cw, ch, 16);
-  ctx.fill();
-
-  ctx.shadowColor = "transparent";
-  ctx.strokeStyle = "#d9be9c";
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  ctx.fillStyle = INK;
-  ctx.font = "700 32px 'Segoe UI', Tahoma, Arial, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(NOTE, 0, ch / 2 + 2);
-  ctx.restore();
-
-  ctx.restore();
-  requestAnimationFrame(draw);
 }}
-requestAnimationFrame(draw);
+
+const geometry = new THREE.BufferGeometry();
+geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+
+const material = new THREE.PointsMaterial({{
+  size: {point_size},
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.95,
+}});
+
+const points = new THREE.Points(geometry, material);
+scene.add(points);
+
+window.addEventListener("resize", () => {{
+  camera.aspect = container.clientWidth / container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+}});
+
+function animate() {{
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}}
+animate();
 </script>
 </body>
 </html>
 """
 
-components.html(html_scene, height=620)
-
-# 2) صورة ثابتة عالية الجودة للتحميل السريع
-@st.cache_data
-def make_card_preview(text: str, bg: str, ink: str) -> bytes:
-    img = Image.new("RGB", (900, 500), bg)
-    draw = ImageDraw.Draw(img)
-    draw.rectangle([24, 24, 876, 476], outline="#d4b996", width=8)
-    font = ImageFont.load_default()
-    draw.text((450, 250), text, fill=ink, anchor="mm", font=font)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue()
-
-st.download_button(
-    "تحميل صورة الكارت (PNG)",
-    data=make_card_preview(note_text, card_bg, ink_color),
-    file_name="card_lelo.png",
-    mime="image/png",
-)
+components.html(html_code, height=660)
